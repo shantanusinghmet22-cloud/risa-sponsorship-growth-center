@@ -8,6 +8,8 @@ Goal: maximise sponsorship **cash received before gates open** at the next Campu
 
 ## Open the demo in 60 seconds
 
+**[Open the live demo](https://shantanusinghmet22-cloud.github.io/risa-sponsorship-growth-center/)** in your browser. The dashboard and offline copilot are ready to use, and edits are saved in your browser.
+
 | Option | How | Needs |
 |---|---|---|
 | **Offline (always works)** | Unzip and double-click **`index.html`** | Any modern browser; no sign-in or install. The data is built in. The copilot runs as a rule-based analyst over the same tools; paste a Gemini key in *Data & settings* for open-ended AI |
