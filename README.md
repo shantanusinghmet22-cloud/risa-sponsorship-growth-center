@@ -12,7 +12,6 @@ Goal: maximise sponsorship **cash received before gates open** at the next Campu
 |---|---|---|
 | **Offline (always works)** | Unzip and double-click **`index.html`** | Any modern browser; no sign-in or install. The data is built in. The copilot runs as a rule-based analyst over the same tools; paste a Gemini key in *Data & settings* for open-ended AI |
 | **Hosted with Gemini** | Deploy this folder to Vercel (section 7, about 5 minutes). The verified link is added here after testing in an incognito window | A free Gemini key, kept server-side |
-| Claude artifact (optional) | https://claude.ai/artifact/2qNinvhXm7ogSkZFcgfGNd | A claude.ai sign-in |
 
 On first load, the Overview shows a **“Start here: a 60-second tour”** card. Its six buttons walk through the full product: jump to a past date, ask an unfamiliar question, ask a follow-up, change a deal and ask again, run the experiment rules, and ask something the data cannot answer.
 
@@ -217,7 +216,7 @@ Each bet has a weekly input and a rule that returns **SCALE, CHANGE, STOP or WAI
 | **Measure** | KPI strip: confirmed vs the target in effect; confirmed value split cash and in-kind; **pre-festival cash logged**; qualified brands; pipeline; win rate. The projection card separates **cash before opening**, **all cash logged** and **confirmed cash commitments**. Also: funnel by first-touch channel, weekly pace vs target (with a table fallback), campaign scorecard with pre-festival cash and spend, and two forecasts. |
 | **Diagnose** | Rule-based signals, each naming its rule: stalled deals, qualified with no proposal, unqualified opportunities, SCALE/FIX/STOP campaigns, unverified cash, withdrawals, slowdown, overdue tasks. Plus biggest funnel drop, “what changed” between any two dates, and owner and industry tables. |
 | **Decide** | Editable decision rules; an evidence-adjusted forecast with required vs trailing pace; the next-edition plan with live recalibration, capacity and inventory checks and simulation; executable experiment rules. |
-| **Execute** | Pipeline board (drag to change stage), deal and brand drawers (log interactions, receipts, qualification), new opportunities, campaign status, owner and budget, task board. Every change is a dated, versioned record, appears in the change log and updates all analytics and the copilot. It persists in the browser, or in a shared workspace on claude.ai. Import an edited `.xlsx` or CSVs; export; reset. |
+| **Execute** | Pipeline board (drag to change stage), deal and brand drawers (log interactions, receipts, qualification), new opportunities, campaign status, owner and budget, task board. Every change is a dated, versioned record, appears in the change log and updates all analytics and the copilot. Changes persist in the browser. Import an edited `.xlsx` or CSVs; export; reset. |
 | **AI copilot** | Described below. |
 
 **Copilot design.**
@@ -233,7 +232,6 @@ Each bet has a weekly input and a rule that returns **SCALE, CHANGE, STOP or WAI
 - **Actions.** Proposals render as editable cards; nothing is saved until a person clicks **Confirm**. The confirmation is fed back to the model.
 - **Engines:**
   - Gemini, through `api/gemini.js`; the key stays on the server;
-  - Claude, inside claude.ai;
   - an **offline analyst**, used when no AI is connected or a call fails. It uses the same tools to answer:
     - natural-language rankings by industry, campaign or owner, for counts, value and rates;
     - cash-type or in-kind, channel-group and stage filters;
@@ -283,7 +281,7 @@ Each bet has a weekly input and a rule that returns **SCALE, CHANGE, STOP or WAI
 ## 9. Tools used, and known limits
 
 **Tools:**
-- **Claude (Anthropic)** as the AI pair-programmer and analyst. All numbers were recomputed in Python and the tests above.
+- **AI-assisted coding and analysis.** The calculations were independently recomputed in Python and checked with the tests above.
 - Python with pandas, NumPy, openpyxl and LibreOffice.
 - Vanilla JavaScript, Chart.js 4.4.1, SheetJS 0.18.5, the Archivo font.
 - Gemini API through Vercel.

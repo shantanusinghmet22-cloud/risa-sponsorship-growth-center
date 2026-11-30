@@ -1097,7 +1097,7 @@ table.t{border-collapse:collapse;width:100%;font-size:12.8px}
   const EMBED = JSON.parse(document.getElementById('source-data').textContent);
   const S = {
     source: EMBED, sourceIsCustom: false, overlay: E.emptyOverlay(), M: null, asOf: null, tab: 'overview',
-    storage: { mode: 'local', db: null, readOnly: false, status: 'Saved in this browser' },
+    storage: { status: 'Saved in this browser' },
     pipe: { campaign: '', owner: '', group: '', flag: '', q: '' }, brandF: { q: '', status: '', industry: '', campaign: '', flag: '' },
     taskF: { owner: '', source: '', q: '' }, selCampaign: null, cmp: null, charts: {}, plan: null, mc: null
   };
@@ -1133,40 +1133,14 @@ table.t{border-collapse:collapse;width:100%;font-size:12.8px}
 
   // ---------------- storage ----------------
   const Storage = {
-    timer: null, inflight: false, dirty: false,
     loadLocal() {
       try { const o = JSON.parse(localStorage.getItem(LS.overlay) || 'null'); if (o && o.v === 1) S.overlay = Object.assign(E.emptyOverlay(), o); } catch (e) { }
       try { const s = JSON.parse(localStorage.getItem(LS.source) || 'null'); if (s && s.tables) { S.source = s; S.sourceIsCustom = true; } } catch (e) { }
     },
     saveLocal() { try { localStorage.setItem(LS.overlay, JSON.stringify(S.overlay)); return true; } catch (e) { return false; } },
     persist() {
-      const ok = Storage.saveLocal();
-      if (S.storage.mode !== 'cloud' || S.storage.readOnly) { setSave(ok ? (S.storage.mode === 'cloud' ? 'Saved in this browser (view-only shared data)' : 'Saved in this browser') : 'Not saved: browser storage unavailable'); return; }
-      setSave('Saving…'); clearTimeout(Storage.timer); Storage.timer = setTimeout(() => { Storage.timer = null; Storage.flush(); }, 450);
-    },
-    async flush() {
-      if (Storage.inflight) { Storage.dirty = true; return; }
-      Storage.inflight = true;
-      try { await S.storage.db.doc('workspace/overlay').set(JSON.parse(JSON.stringify(S.overlay))); setSave('Saved to shared workspace'); }
-      catch (e) { if (e && e.code === 'invalid_argument') { S.storage.readOnly = true; setSave('Saved in this browser only (view access)'); } else setSave('Saved in this browser; cloud save failed (' + ((e && e.code) || 'error') + ')'); }
-      Storage.inflight = false;
-      if (Storage.dirty) { Storage.dirty = false; Storage.flush(); }
-    },
-    async initCloud() {
-      if (!(window.claude && typeof window.claude.use === 'function')) return;
-      let db = null; try { db = await window.claude.use('db'); } catch (e) { }
-      if (!db) return;
-      S.storage.db = db; S.storage.mode = 'cloud'; setSave('Connecting to shared workspace…');
-      let first = true; const t = setTimeout(() => { if (first) setSave('Shared workspace not reachable yet; saving in this browser'); }, 10000);
-      db.doc('workspace/overlay').onSnapshot(snap => {
-        if (snap.metadata && snap.metadata.hasPendingWrites) return;
-        if (Storage.timer || Storage.inflight || Storage.dirty) return;
-        if (snap.exists) { const d = snap.data(); if (d && d.v === 1) { const inc = JSON.stringify(d); if (inc !== JSON.stringify(S.overlay)) { S.overlay = Object.assign(E.emptyOverlay(), JSON.parse(inc)); Storage.saveLocal(); if (S.overlay.settings && S.overlay.settings.asOf) S.asOf = S.overlay.settings.asOf; rebuild(); } } }
-        else if (first && S.overlay.audit && S.overlay.audit.length && !S.storage.readOnly) Storage.flush();
-        if (!snap.metadata || !snap.metadata.fromCache) { if (first) { first = false; clearTimeout(t); if (!S.storage.readOnly) setSave('Saved to shared workspace'); } }
-      }, () => { clearTimeout(t); S.storage.mode = 'local'; setSave('Saved in this browser'); renderSide(); });
-      try { const u = await window.claude.use('user'); if (u && u.can) { const c = await u.can('data.write'); if (c === false) { S.storage.readOnly = true; setSave('Viewing shared workspace; your edits stay in this browser'); } } } catch (e) { }
-      renderSide();
+      const saved = Storage.saveLocal();
+      setSave(saved ? 'Saved in this browser' : 'Not saved: browser storage unavailable');
     }
   };
 
@@ -1244,7 +1218,7 @@ table.t{border-collapse:collapse;width:100%;font-size:12.8px}
     },
     deletePayment(id) { const p = S.overlay.payments.find(x => x.id === id); S.overlay.payments = S.overlay.payments.filter(x => x.id !== id); audit('Payment removed', p ? inr(p.amount) : id); commit('Payment removed'); },
     saveSettings(part, label) { S.overlay.settings = Object.assign({}, S.overlay.settings, part); audit('Settings', label || Object.keys(part).join(', ')); commit(label ? label + ' saved' : 'Settings saved'); },
-    setAsOf(d) { if (!d) return; S.asOf = d; S.overlay.settings = Object.assign({}, S.overlay.settings, { asOf: d }); Storage.saveLocal(); if (S.storage.mode === 'cloud' && !S.storage.readOnly) Storage.persist(); rebuild(); },
+    setAsOf(d) { if (!d) return; S.asOf = d; S.overlay.settings = Object.assign({}, S.overlay.settings, { asOf: d }); Storage.saveLocal(); rebuild(); },
     resetAll() { S.overlay = E.emptyOverlay(); S.source = EMBED; S.sourceIsCustom = false; try { localStorage.removeItem(LS.source); } catch (e) { } S.asOf = null; S.plan = null; audit('Reset', 'Restored original source data; all workspace changes removed'); commit('Restored the original dataset'); },
     importSource(src, label) { S.source = src; S.sourceIsCustom = true; try { localStorage.setItem(LS.source, JSON.stringify(src)); } catch (e) { toast('Imported for this session only (too large for browser storage).'); } S.asOf = null; S.plan = null; audit('Data import', label); commit('Imported ' + label); }
   };
@@ -1263,7 +1237,7 @@ table.t{border-collapse:collapse;width:100%;font-size:12.8px}
     const s = E.snapshot(M(), S.asOf);
     const counts = { pipeline: s.open, tasks: s.open_tasks };
     $('#nav').innerHTML = TABS.map(([k, l]) => `<button data-act="tab" data-tab="${k}" ${S.tab === k ? 'aria-current="page"' : ''} title="${esc(l)}">${svg(k)}<span>${esc(l)}</span>${counts[k] != null ? `<span class="count">${counts[k]}</span>` : ''}</button>`).join('');
-    $('#sidefoot').innerHTML = `<div><b>${esc(S.sourceIsCustom ? 'Imported dataset' : 'Original dataset')}</b></div><div>${esc(S.M.event.name)} sponsor data</div><div>${S.storage.mode === 'cloud' ? (S.storage.readOnly ? 'Shared workspace (view)' : 'Shared workspace') : 'Browser storage'}</div>`;
+    $('#sidefoot').innerHTML = `<div><b>${esc(S.sourceIsCustom ? 'Imported dataset' : 'Original dataset')}</b></div><div>${esc(S.M.event.name)} sponsor data</div><div>Browser storage</div>`;
   }
   function renderTop() {
     const s = E.snapshot(M(), S.asOf); const title = (TABS.find(t => t[0] === S.tab) || [])[1];
@@ -1815,7 +1789,6 @@ table.t{border-collapse:collapse;width:100%;font-size:12.8px}
   if (window.innerWidth < 1050) $('#app').classList.remove('copilot-open');
   Storage.loadLocal();
   rebuild();
-  Storage.initCloud();
 
   window.GCApp = { S, E, Act, esc, inr, lakh, pct, fd, stageLabel, evLabel, toast, rebuild, render, openOpp: oppDrawer, openBrand: brandDrawer, taskForm, M, teamByName, renderMain };
 })();
@@ -1825,8 +1798,7 @@ table.t{border-collapse:collapse;width:100%;font-size:12.8px}
   const A = () => window.GCApp; const E = window.Engine;
   const $ = s => document.querySelector(s);
   const KEYS = { key: 'cfgc:gemini-key', model: 'cfgc:gemini-model' };
-  const inClaude = !!(window.claude && typeof window.claude.use === 'function');
-  const AI = { provider: 'detecting', sample: null, model: 'gemini-2.5-flash', maxTools: null, note: '' };
+  const AI = { provider: 'detecting', model: 'gemini-2.5-flash', note: '' };
   const chat = { turns: [], notes: [], busy: false, ctl: null, offlineCampaign: null, offlineDate: null, offlineQuery: null, lastNL: null };
   const pending = new Map(); let seq = 0;
 
@@ -1980,16 +1952,12 @@ Rules:
 
   // ---------------- providers ----------------
   async function detect() {
-    if (inClaude) {
-      try { const s = await window.claude.use('sample'); if (s) { let lim = null; try { lim = await s.limits(); } catch (e) { } if (!lim || lim.tools) { AI.provider = 'claude'; AI.sample = s; AI.maxTools = lim && lim.tools ? lim.tools.maxCount : null; AI.note = 'Running inside claude.ai: answers use Claude through the viewer’s own account, with tool calls into this page.'; chrome(); return; } } } catch (e) { }
-      AI.provider = 'offline'; AI.note = 'Claude is not available in this view (signed out, public page, or declined). The offline analyst handles common questions.'; chrome(); return;
-    }
     if (!(typeof location !== 'undefined' && location.protocol === 'file:')) try { const r = await fetch('/api/gemini', { method: 'GET' }); if (r.ok) { const j = await r.json(); if (j && j.ok) { AI.provider = 'gemini-proxy'; AI.model = j.model || AI.model; AI.note = 'Gemini through this site’s server function (key kept server-side).'; chrome(); return; } } } catch (e) { }
     let k = null; try { k = localStorage.getItem(KEYS.key); AI.model = localStorage.getItem(KEYS.model) || AI.model; } catch (e) { }
     if (k) { AI.provider = 'gemini-key'; AI.key = k; AI.note = 'Gemini with a key stored only in this browser.'; chrome(); return; }
     AI.provider = 'offline'; AI.note = 'No AI connected. Add a Gemini key in Data & settings, or deploy with GEMINI_API_KEY. The offline analyst answers common questions with the same tools.'; chrome();
   }
-  function label() { return { claude: 'Claude', 'gemini-proxy': 'Gemini (' + AI.model + ')', 'gemini-key': 'Gemini (' + AI.model + ', your key)', offline: 'Offline analyst', detecting: 'Connecting…' }[AI.provider] || AI.provider; }
+  function label() { return { 'gemini-proxy': 'Gemini (' + AI.model + ')', 'gemini-key': 'Gemini (' + AI.model + ', your key)', offline: 'Offline analyst', detecting: 'Connecting…' }[AI.provider] || AI.provider; }
   function chrome() { const e = $('#cp-engine'); if (e) { e.textContent = label(); e.className = 'pill cp-engine ' + (AI.provider === 'offline' ? 'warn' : AI.provider === 'detecting' ? '' : 'ok'); e.title = AI.note; } }
 
   async function runTool(name, args, traces, onProgress) {
@@ -1997,14 +1965,6 @@ Rules:
     if (onProgress) onProgress(name, args);
     try { if (!t) throw new Error('Unknown tool ' + name); result = trim(t.run(args || {})); } catch (e) { result = { error: String(e.message || e) }; }
     traces.push({ name, args: args || {}, result }); return result;
-  }
-  async function askClaude(q, traces, onProgress, signal, onText) {
-    const PRIORITY = ['get_overview', 'query_data', 'propose_task', 'propose_change', 'campaign_scorecard', 'diagnose', 'forecast', 'get_entity', 'calculate', 'compare_dates', 'get_funnel', 'time_series', 'get_plan', 'review_experiments', 'get_data_notes'];
-    const chosen = AI.maxTools && AI.maxTools < TOOLS.length ? PRIORITY.slice(0, AI.maxTools).map(n => TOOLMAP[n]) : TOOLS;
-    const tools = chosen.map(t => ({ name: t.name, description: t.description, inputSchema: t.schema, execute: async (input) => { const r = await runTool(t.name, input, traces, onProgress); if (r && r.error) throw new Error(r.error); return r; } }));
-    const msgs = [{ role: 'user', content: instructions() }].concat(chat.turns.slice(-16), [{ role: 'user', content: q }]);
-    const res = await AI.sample(msgs, { tools, signal, modelTier: 'default', onText: ({ text }) => onText(text) });
-    return res.text + (res.truncated ? '\n\n_(Answer cut short; ask for less at a time.)_' : '');
   }
   function gSchema(s) { if (!s) return undefined; const o = {}; if (s.type) o.type = String(s.type).toUpperCase(); if (s.description) o.description = s.description; if (s.enum) o.enum = s.enum; if (s.properties) { o.properties = {}; Object.entries(s.properties).forEach(([k, v]) => { o.properties[k] = gSchema(v); }); } if (s.items) o.items = gSchema(s.items); if (s.required) o.required = s.required; return o; }
   async function gemini(body, signal) {
@@ -2438,14 +2398,12 @@ Rules:
     const notes = chat.notes.length ? '\n\n[Since your last answer: ' + chat.notes.join(' ') + ']' : ''; chat.notes = [];
     const fullQ = q + notes; let text = '', engine = label();
     try {
-      if (AI.provider === 'claude') text = await askClaude(fullQ, traces, prog, chat.ctl.signal, t => { const th = bot.querySelector('.thinking'); if (th) th.remove(); bot.querySelector('.md').innerHTML = md(t); scrollDown(); });
-      else if (AI.provider.startsWith('gemini')) text = await askGemini(fullQ, traces, prog, chat.ctl.signal);
+      if (AI.provider.startsWith('gemini')) text = await askGemini(fullQ, traces, prog, chat.ctl.signal);
       else text = await askOffline(q, traces, prog);
     } catch (e) {
       if (e && (e.code === 'cancelled' || e.name === 'AbortError')) { text = (e.text || '') + '\n\n_Stopped._'; }
       else {
         const code = e && (e.code || e.status); const msg = (e && e.message) || String(e);
-        if (AI.provider === 'claude' && ['not_granted', 'sampling_disabled', 'capability_disabled', 'tools_unavailable', 'not_declared'].includes(code)) { AI.provider = 'offline'; AI.note = 'Claude access was declined or is unavailable in this view; using the offline analyst.'; chrome(); }
         addMsg('err', esc(`The AI service could not answer (${code || 'error'}: ${msg}). Falling back to the offline analyst for this question.`));
         try { traces.length = 0; text = await askOffline(q, traces, prog); engine = 'Offline analyst (fallback)'; } catch (e2) { text = 'Offline analyst failed: ' + (e2.message || e2); }
       }
@@ -2470,7 +2428,7 @@ Rules:
   let detected;
   window.Copilot = {
     ask, onData: () => { renderSuggest(); },
-    status: () => ({ label: label(), provider: AI.provider, model: AI.model, note: AI.note, canKey: !inClaude && AI.provider !== 'gemini-proxy' }),
+    status: () => ({ label: label(), provider: AI.provider, model: AI.model, note: AI.note, canKey: AI.provider !== 'gemini-proxy' }),
     setKey: async (key, model) => { try { if (key) localStorage.setItem(KEYS.key, key.trim()); if (model) localStorage.setItem(KEYS.model, model.trim()); } catch (e) { } AI.provider = 'detecting'; chrome(); await detect(); A().toast('Copilot engine: ' + label()); },
     clearKey: () => { try { localStorage.removeItem(KEYS.key); } catch (e) { } AI.provider = 'detecting'; detected = detect(); },
     _tools: TOOLMAP, _ai: AI, _calc: calc, _offline: askOffline, _md: md
